@@ -1,124 +1,105 @@
-public class Biblioteca {
-    public static final int CAPACIDAD_MAXIMA = 50;
 
-    private Material[] materiales;
-    private int cantidad;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Biblioteca {
+    private List<Material> materiales;
 
     public Biblioteca() {
-        this.materiales = new Material[CAPACIDAD_MAXIMA];
-        this.cantidad = 0;
+        this.materiales = new ArrayList<>();
     }
 
-    public int getCantidad() {
-        return cantidad;
+    public void agregarMaterial(Material material) {
+        materiales.add(material);
     }
 
-    public Material[] getMateriales() {
+    public List<Material> getMateriales() {
         return materiales;
     }
 
-    public boolean registrarMaterial(Material material) {
-        if (material == null) {
-            return false;
-        }
-        if (cantidad >= CAPACIDAD_MAXIMA) {
-            return false;
-        }
-        if (buscarPorCodigo(material.getCodigo()) != null) {
-            return false;
-        }
-        materiales[cantidad] = material;
-        cantidad++;
-        return true;
-    }
-
-    public Material buscarPorCodigo(String codigo) {
-        if (codigo == null || codigo.trim().isEmpty()) {
-            return null;
-        }
-        String buscado = codigo.trim();
-        for (int i = 0; i < cantidad; i++) {
-            if (materiales[i].getCodigo().equalsIgnoreCase(buscado)) {
-                return materiales[i];
-            }
-        }
-        return null;
-    }
-
-    private int buscarIndicePorCodigo(String codigo) {
-        if (codigo == null || codigo.trim().isEmpty()) {
-            return -1;
-        }
-        String buscado = codigo.trim();
-        for (int i = 0; i < cantidad; i++) {
-            if (materiales[i].getCodigo().equalsIgnoreCase(buscado)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    public void listarMateriales() {
-        if (cantidad == 0) {
-            System.out.println("No hay materiales registrados en la biblioteca.");
+    public void cargarDesdeCSV(String rutaArchivo) {
+        File archivo = new File(rutaArchivo);
+        if (!archivo.exists()) {
+            System.out.println("No se encontro el archivo CSV: " + rutaArchivo);
             return;
         }
-        System.out.printf("=== Listado de materiales (%d/%d) ===%n", cantidad, CAPACIDAD_MAXIMA);
-        for (int i = 0; i < cantidad; i++) {
-            System.out.printf("%d. %s%n", i + 1, materiales[i].ficha());
+
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new FileInputStream(archivo), StandardCharsets.UTF_8))) {
+
+            String linea;
+            boolean primeraLinea = true;
+
+            while ((linea = br.readLine()) != null) {
+                linea = linea.trim();
+                if (linea.isEmpty()) {
+                    continue;
+                }
+
+                if (primeraLinea && linea.toLowerCase().startsWith("codigo")) {
+                    primeraLinea = false;
+                    continue;
+                }
+                primeraLinea = false;
+
+                String[] partes = linea.split("[,;]", -1);
+                if (partes.length < 7) {
+                    System.out.println("Linea invalida omitida: " + linea);
+                    continue;
+                }
+
+                String codigo = partes[0].trim();
+                String tipo = partes[1].trim();
+                String titulo = partes[2].trim();
+                int anio = Integer.parseInt(partes[3].trim());
+                int paginas = Integer.parseInt(partes[4].trim());
+                String col6 = partes[5].trim();
+                String col7 = partes[6].trim();
+
+                if (tipo.equalsIgnoreCase("Libro")) {
+                    boolean disponible = Boolean.parseBoolean(col7)
+                            || col7.equalsIgnoreCase("true")
+                            || col7.equalsIgnoreCase("si")
+                            || col7.equalsIgnoreCase("sí")
+                            || col7.equals("1");
+                    agregarMaterial(new Libro(codigo, titulo, anio, paginas, col6, disponible));
+                } else if (tipo.equalsIgnoreCase("Revista")) {
+                    int numero = Integer.parseInt(col6);
+                    agregarMaterial(new Revista(codigo, titulo, anio, paginas, numero, col7));
+                }
+            }
+        } catch (IOException | NumberFormatException e) {
+            System.out.println("Error al leer el CSV: " + e.getMessage());
+        }
+    }
+    public void guardarEnBinario(String rutaArchivo) {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(rutaArchivo))) {
+            oos.writeObject(materiales);
+        } catch (IOException e) {
+            System.out.println("Error al guardar en binario: " + e.getMessage());
         }
     }
 
-    public boolean actualizarMaterial(String codigo, String nuevoTitulo, int nuevoAnio) {
-        Material encontrado = buscarPorCodigo(codigo);
-        if (encontrado == null) {
-            return false;
+    @SuppressWarnings("unchecked")
+    public void cargarDesdeBinario(String rutaArchivo) {
+        File archivo = new File(rutaArchivo);
+        if (!archivo.exists()) {
+            return;
         }
-        encontrado.setTitulo(nuevoTitulo);
-        encontrado.setAnio(nuevoAnio);
-        return true;
-    }
-
-    public boolean eliminarPorCodigo(String codigo) {
-        int indice = buscarIndicePorCodigo(codigo);
-        if (indice == -1) {
-            return false;
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(archivo))) {
+            this.materiales = (List<Material>) ois.readObject();
+        } catch (IOException | ClassNotFoundException e) {
+            System.out.println("Error al cargar desde binario: " + e.getMessage());
         }
-        for (int i = indice; i < cantidad - 1; i++) {
-            materiales[i] = materiales[i + 1];
-        }
-        materiales[cantidad - 1] = null;
-        cantidad--;
-        return true;
-    }
-
-    public String prestarMaterial(String codigo) {
-        Material encontrado = buscarPorCodigo(codigo);
-        if (encontrado == null) {
-            return "No se encontro ningun material con ese codigo.";
-        }
-        if (!(encontrado instanceof Prestable)) {
-            return "La revista no es prestable.";
-        }
-        Prestable prestable = (Prestable) encontrado;
-        if (prestable.prestar()) {
-            return "Prestamo registrado correctamente.";
-        }
-        return "El libro ya se encuentra prestado.";
-    }
-
-    public String devolverMaterial(String codigo) {
-        Material encontrado = buscarPorCodigo(codigo);
-        if (encontrado == null) {
-            return "No se encontro ningun material con ese codigo.";
-        }
-        if (!(encontrado instanceof Prestable)) {
-            return "La revista no es prestable.";
-        }
-        Prestable prestable = (Prestable) encontrado;
-        if (prestable.devolver()) {
-            return "Devolucion registrada correctamente.";
-        }
-        return "El libro ya estaba disponible.";
     }
 }

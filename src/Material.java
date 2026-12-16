@@ -1,48 +1,35 @@
-public abstract class Material {
-    private String codigo;
-    private String titulo;
-    private int anio;
+import java.io.Serializable;
 
-    public Material(String codigo, String titulo, int anio) {
-        setCodigo(codigo);
-        setTitulo(titulo);
-        setAnio(anio);
+public abstract class Material implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    protected String codigo;
+    protected String titulo;
+    protected int anio;
+    protected int paginas;
+
+    public Material(String codigo, String titulo, int anio, int paginas) {
+        this.codigo = codigo;
+        this.titulo = titulo;
+        this.anio = anio;
+        this.paginas = paginas;
     }
+
+    public abstract String getTipo();
 
     public String getCodigo() {
         return codigo;
-    }
-
-    public void setCodigo(String codigo) {
-        if (codigo == null || codigo.trim().isEmpty()) {
-            throw new IllegalArgumentException("El codigo no puede estar vacio.");
-        }
-        this.codigo = codigo.trim();
     }
 
     public String getTitulo() {
         return titulo;
     }
 
-    public void setTitulo(String titulo) {
-        if (titulo == null || titulo.trim().isEmpty()) {
-            throw new IllegalArgumentException("El titulo no puede estar vacio.");
-        }
-        this.titulo = titulo.trim();
-    }
-
     public int getAnio() {
         return anio;
     }
 
-    public void setAnio(int anio) {
-        if (anio <= 0) {
-            throw new IllegalArgumentException("El anio debe ser mayor que cero.");
-        }
-        this.anio = anio;
+    public int getPaginas() {
+        return paginas;
     }
-
-    public abstract String tipo();
-
-    public abstract String ficha();
 }
