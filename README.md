@@ -1,4 +1,4 @@
-# LEP365 — Evaluación 1: Sistema de Biblioteca por Consola
+# LEP365 — Evaluación 3: Sistema de Biblioteca por Consola
 
 - **Estudiante:** Brayam Eduardo Barreto Gutierrez
 - **Cédula:** 32294254
